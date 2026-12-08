@@ -2,7 +2,7 @@
 
 # Centralized, immutable CloudTrail logging bucket in the Logging account.
 module "s3_logging" {
-  source    = "../../modules/s3-logging"
+  source = "../../modules/s3-logging"
   providers = {
     aws = aws.logging
   }
@@ -14,7 +14,7 @@ module "s3_logging" {
 
 # Least-privilege read-only policy created inside the Workload account.
 module "workload_read_only_policy" {
-  source    = "../../modules/iam-policy"
+  source = "../../modules/iam-policy"
   providers = {
     aws = aws.workload
   }
@@ -25,7 +25,7 @@ module "workload_read_only_policy" {
 
 # Least-privilege read-only policy created inside the Logging account.
 module "logging_read_only_policy" {
-  source    = "../../modules/iam-policy"
+  source = "../../modules/iam-policy"
   providers = {
     aws = aws.logging
   }
@@ -36,7 +36,7 @@ module "logging_read_only_policy" {
 
 # Cross-account IAM role in the Workload account (MFA + External ID enforced).
 module "iam_cross_account_workload" {
-  source    = "../../modules/iam-cross-account"
+  source = "../../modules/iam-cross-account"
   providers = {
     aws = aws.workload
   }
@@ -49,7 +49,7 @@ module "iam_cross_account_workload" {
 
 # Cross-account IAM role in the Logging account (MFA + External ID enforced).
 module "iam_cross_account_logging" {
-  source    = "../../modules/iam-cross-account"
+  source = "../../modules/iam-cross-account"
   providers = {
     aws = aws.logging
   }
@@ -62,7 +62,7 @@ module "iam_cross_account_logging" {
 
 # Multi-region CloudTrail trail in the Workload account delivering to Logging S3.
 module "cloudtrail" {
-  source    = "../../modules/cloudtrail"
+  source = "../../modules/cloudtrail"
   providers = {
     aws = aws.workload
   }
