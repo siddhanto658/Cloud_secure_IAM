@@ -88,9 +88,9 @@ data "aws_iam_policy_document" "logging_bucket_policy_doc" {
   }
 
   statement {
-    sid     = "AllowSecurityAccountRead"
-    effect  = "Allow"
-    actions = [
+    sid       = "AllowSecurityAccountRead"
+    effect    = "Allow"
+    actions   = [
       "s3:ListBucket",
       "s3:GetObject",
     ]

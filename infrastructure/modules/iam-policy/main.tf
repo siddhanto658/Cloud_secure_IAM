@@ -8,9 +8,9 @@ resource "aws_iam_policy" "read_only_policy" {
 
 data "aws_iam_policy_document" "read_only_policy_doc" {
   statement {
-    sid     = "ReadOnlyAccess"
-    effect  = "Allow"
-    actions = [
+    sid       = "ReadOnlyAccess"
+    effect    = "Allow"
+    actions   = [
       "iam:Get*",
       "iam:List*",
       "s3:Get*",
