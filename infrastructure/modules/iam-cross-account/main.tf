@@ -14,8 +14,8 @@ resource "aws_iam_role" "cross_account_role" {
 # Constructs the IAM policy document that defines the trust relationship for the cross-account role.
 data "aws_iam_policy_document" "assume_role_policy_doc" {
   statement {
-    sid    = "AllowCrossAccountAssumeRole"
-    effect = "Allow"
+    sid     = "AllowCrossAccountAssumeRole"
+    effect  = "Allow"
     actions = ["sts:AssumeRole"]
 
     principals {

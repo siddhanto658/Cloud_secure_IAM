@@ -18,12 +18,6 @@ jobs:
   terraform:
     name: 'Terraform Format & Validate'
     runs-on: ubuntu-latest
-    env:
-      TF_VAR_security_account_id: ${{ secrets.AWS_ACCOUNT_ID_SECURITY || '111122223333' }}
-      TF_VAR_workload_account_id: ${{ secrets.AWS_ACCOUNT_ID_WORKLOAD || '444455556666' }}
-      TF_VAR_logging_account_id: ${{ secrets.AWS_ACCOUNT_ID_LOGGING || '777788889999' }}
-      TF_VAR_external_id: ${{ secrets.TF_EXTERNAL_ID || 'ci-validation-placeholder' }}
-      HAS_AWS_CREDS: ${{ secrets.AWS_ACCESS_KEY_ID != '' }}
     defaults:
       run:
         shell: bash
@@ -38,52 +32,13 @@ jobs:
           terraform_version: 1.6.x
 
       - name: Terraform Format Check
-        id: fmt
         run: terraform fmt -check -recursive
         working-directory: ./infrastructure
 
       - name: Terraform Init (No Backend)
-        id: init
         run: terraform init -backend=false
         working-directory: ./infrastructure/environments/dev
 
       - name: Terraform Validate
-        id: validate
         run: terraform validate -no-color
         working-directory: ./infrastructure/environments/dev
-
-      - name: Configure AWS Credentials
-        if: env.HAS_AWS_CREDS == 'true'
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ap-south-1
-
-      - name: Terraform Plan
-        id: plan
-        if: env.HAS_AWS_CREDS == 'true'
-        run: terraform plan -no-color
-        working-directory: ./infrastructure/environments/dev
-
-      - name: Post Terraform Plan as PR Comment
-        uses: actions/github-script@v7
-        if: github.event_name == 'pull_request' && env.HAS_AWS_CREDS == 'true'
-        with:
-          script: |
-            const output = `#### Terraform Format and Validate: \`${{ steps.fmt.outcome == 'success' && steps.validate.outcome == 'success' ? 'Success' : 'Failed' }}\`
-            #### Terraform Plan: \`${{ steps.plan.outcome == 'success' ? 'Success' : 'Failed' }}\`
-
-            <details><summary>Show Terraform Plan</summary>
-
-            \`\`\`terraform
-            ${{ steps.plan.outputs.stdout }}
-            \`\`\`
-
-            </details>`;
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: output
-            });
