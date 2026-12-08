@@ -1,7 +1,5 @@
-# See variables.tf for descriptions of all input variables.
-
-# Creates a private S3 bucket with default encryption, versioning, and public access blocked.
-# This will serve as the immutable logging vault.
+# Creates a private S3 bucket with AES256 encryption, versioning, public access blocked,
+# and an immutable bucket policy denying log deletion.
 resource "aws_s3_bucket" "logging_bucket" {
   bucket = "cloud-secure-iam-logging-bucket-${var.logging_account_id}"
 
@@ -12,7 +10,6 @@ resource "aws_s3_bucket" "logging_bucket" {
   }
 }
 
-# Configures the S3 bucket to use AWS-managed AES256 encryption by default.
 resource "aws_s3_bucket_server_side_encryption_configuration" "logging_bucket_encryption" {
   bucket = aws_s3_bucket.logging_bucket.id
 
@@ -23,7 +20,6 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "logging_bucket_en
   }
 }
 
-# Enables versioning on the S3 bucket to protect against accidental or malicious object deletion.
 resource "aws_s3_bucket_versioning" "logging_bucket_versioning" {
   bucket = aws_s3_bucket.logging_bucket.id
 
@@ -32,7 +28,6 @@ resource "aws_s3_bucket_versioning" "logging_bucket_versioning" {
   }
 }
 
-# Blocks all public access to the S3 bucket, ensuring logs remain private.
 resource "aws_s3_bucket_public_access_block" "logging_bucket_pab" {
   bucket = aws_s3_bucket.logging_bucket.id
 
@@ -42,21 +37,18 @@ resource "aws_s3_bucket_public_access_block" "logging_bucket_pab" {
   restrict_public_buckets = true
 }
 
-# Attaches a resource-based policy to the S3 bucket.
-# This policy grants the Workload account permission to write logs and prevents log deletion.
 resource "aws_s3_bucket_policy" "logging_bucket_policy" {
   bucket = aws_s3_bucket.logging_bucket.id
   policy = data.aws_iam_policy_document.logging_bucket_policy_doc.json
+
+  depends_on = [aws_s3_bucket_public_access_block.logging_bucket_pab]
 }
 
-# Constructs the IAM policy document that will be attached to the S3 logging bucket.
-# The policy is constructed in-memory and then referenced in the `aws_s3_bucket_policy` resource.
 data "aws_iam_policy_document" "logging_bucket_policy_doc" {
-  # Statement to allow CloudTrail to check the bucket's existence
   statement {
-    sid    = "AllowCloudTrailCheck"
-    effect = "Allow"
-    actions = ["s3:GetBucketAcl"]
+    sid       = "AllowCloudTrailCheck"
+    effect    = "Allow"
+    actions   = ["s3:GetBucketAcl"]
     resources = [aws_s3_bucket.logging_bucket.arn]
 
     principals {
@@ -65,19 +57,17 @@ data "aws_iam_policy_document" "logging_bucket_policy_doc" {
     }
   }
 
-  # Statement to allow the Workload account to write CloudTrail logs.
   statement {
     sid       = "AllowCloudTrailWrites"
     effect    = "Allow"
     actions   = ["s3:PutObject"]
-    resources = ["${aws_s3_bucket.logging_bucket.arn}/*"]
+    resources = ["${aws_s3_bucket.logging_bucket.arn}/AWSLogs/${var.workload_account_id}/*"]
 
     principals {
       type        = "Service"
       identifiers = ["cloudtrail.amazonaws.com"]
     }
 
-    # Condition to ensure logs are owned by the Logging account.
     condition {
       test     = "StringEquals"
       variable = "s3:x-amz-acl"
@@ -85,7 +75,36 @@ data "aws_iam_policy_document" "logging_bucket_policy_doc" {
     }
   }
 
-  # Statement to prevent the deletion of log files from any principal.
+  statement {
+    sid       = "AllowListBucket"
+    effect    = "Allow"
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.logging_bucket.arn]
+
+    principals {
+      type        = "Service"
+      identifiers = ["cloudtrail.amazonaws.com"]
+    }
+  }
+
+  statement {
+    sid    = "AllowSecurityAccountRead"
+    effect = "Allow"
+    actions = [
+      "s3:ListBucket",
+      "s3:GetObject",
+    ]
+    resources = [
+      aws_s3_bucket.logging_bucket.arn,
+      "${aws_s3_bucket.logging_bucket.arn}/*",
+    ]
+
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::${var.security_account_id}:root"]
+    }
+  }
+
   statement {
     sid       = "DenyLogDeletion"
     effect    = "Deny"

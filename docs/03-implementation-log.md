@@ -1,41 +1,24 @@
 # Implementation Log
 
-This log tracks key decisions, progress, blockers, and solutions during the implementation phase.
+## Milestone 1: Architecture & Project Setup (Feb 2026)
 
-## Week 1: [Date Range e.g., 2026-02-17 to 2026-02-21]
+### Completed
+- Created multi-account design spanning Security, Workload, and Logging accounts.
+- Drafted `README.md`, `ARCHITECTURE.md`, Project Charter, Risk Register, and Setup Guide.
+- Structured reusable Terraform modules under `infrastructure/modules/`.
 
-### Progress:
-- Initial project structure created.
-- `README.md` and `ARCHITECTURE.md` drafted.
-- Project Charter and Risk Register drafted.
-- GitHub Actions for Terraform `plan` and `fmt` configured.
+## Milestone 2: Multi-Account Deployment & Verification (Feb 23, 2026)
 
-### Decisions:
-- Adopted MIT License for the project.
-- Terraform will use an S3 backend for state management.
-- Initial cross-account IAM role will grant `s3:ListBucket` and `s3:GetObject` on a specific test S3 bucket.
+### Completed
+- Provisioned AWS Organizations 3-account isolation (`Security`, `cs-workload`, `cs-logging`).
+- Configured `WorkloadReadOnlyRole` and `LoggingReadOnlyRole` with MFA + External ID trust conditions.
+- Configured multi-region CloudTrail (`management-trail`) with log file validation delivering to the centralized S3 bucket in `ap-south-1`.
+- Verified cross-account STS role assumption and S3 `AWSLogs/` delivery (see `PROOF.md`).
 
-### Blockers:
-- None.
+## Milestone 3: IaC Hardening & Sanitization
 
-### Solutions:
-- N/A.
-
----
-
-## Week 2: [Date Range]
-
-### Progress:
-- ...
-
-### Decisions:
-- ...
-
-### Blockers:
-- ...
-
-### Solutions:
-- ...
-
----
-*(Add new entries weekly or as significant events occur)*
+### Completed
+- Scoped `iam-policy` module instantiation per target account (`aws.workload` and `aws.logging`) so Terraform creates and attaches policies within the same account as each role.
+- Added `AllowListBucket` and `AllowSecurityAccountRead` statements to `modules/s3-logging` and enabled `enable_log_file_validation = true` in `modules/cloudtrail`.
+- Fixed CI workflow `TF_VAR_*` variable names and added 12-digit account ID validation rules.
+- Sanitized all documentation, JSON policy examples, and screenshots to remove account IDs and personal emails.

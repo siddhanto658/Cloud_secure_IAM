@@ -1,23 +1,23 @@
 # Setup Guide: Multi-Account AWS Environment
 
-This guide details the manual steps taken to set up the 3-account architecture for Cloud_secure_IAM while maintaining a $0 budget.
+This guide summarizes the multi-account AWS setup used for `Cloud_secure_IAM` while keeping within AWS Free Tier limits.
 
-## 1. Account Creation (AWS Organizations)
-The following accounts were created via the Management (Security) account:
-- **Security Account:** Primary administrative hub.
-- **Workload Account:** Target environment for resources.
-- **Logging Account:** Immutable vault for CloudTrail logs.
+## 1. Account Structure (AWS Organizations)
+Create three accounts under AWS Organizations:
+- **Security Account:** Management / identity hub where IAM users with MFA live.
+- **Workload Account:** Target environment for application resources and CloudTrail emission.
+- **Logging Account:** Isolated audit vault owning the centralized S3 bucket.
 
 ## 2. Security Guardrails
-- **Root MFA:** Enabled on all accounts.
-- **Admin IAM User:** Created in Security Account with MFA.
-- **OrganizationAccountAccessRole:** Used for cross-account administration from the Security Account.
-- **Zero-Spend Budget:** Configured in the billing dashboard to alert on any costs > $0.00.
+- Enable MFA on root users across all accounts and on the administrative IAM user in the Security account.
+- Create the bootstrap `cs-admin` role in the Workload and Logging accounts trusting `<SECURITY_ACCOUNT_ID>` for Terraform execution.
+- Configure an AWS Zero-Spend Budget alert in Billing to flag unexpected charges.
 
-## 3. Local Development Setup
-1. **Credentials:** Use the Security Account Admin credentials.
-2. **Terraform Variables:** 
-   - Copy `infrastructure/terraform.tfvars.example` to `infrastructure/terraform.tfvars`.
-   - Update with the Account IDs found in the AWS Organizations dashboard.
-3. **Switching Roles:** 
-   - Use the Console "Switch Role" feature with the Account ID and `OrganizationAccountAccessRole`.
+## 3. Local Terraform Configuration
+1. Copy the sanitized variable template:
+   ```bash
+   cd infrastructure/environments/dev
+   cp terraform.tfvars.example terraform.tfvars
+   ```
+2. Populate `terraform.tfvars` (gitignored) with your three 12-digit AWS Account IDs and a unique `external_id`.
+3. Run `terraform init && terraform validate && terraform plan`.

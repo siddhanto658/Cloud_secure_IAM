@@ -1,33 +1,11 @@
 # Lessons Learned & Retrospective
 
-This document captures insights gained throughout the project lifecycle to improve future projects and processes. It should be updated periodically and especially at project milestones or completion.
+## Cross-Account IAM & Terraform Multi-Provider Design
 
-## Project Phase: [e.g., Initial Setup / IAM Foundation / CloudTrail Integration]
+### What Worked Well
+- Separating **Security**, **Workload**, and **Logging** accounts cleanly limits blast radius and prevents workloads from modifying or deleting their own CloudTrail audit logs.
+- Enforcing both `aws:MultiFactorAuthPresent` and `sts:ExternalId` in trust policies protects against credential leakage and confused-deputy attacks.
 
-### What Went Well?
-- [Example: The modular Terraform structure allowed for quick iteration on IAM policies.]
-- [Example: Clear communication channels with the security team streamlined policy approvals.]
-
-### What Could Be Improved?
-- [Example: Initial estimates for setting up cross-account trust policies were too optimistic.]
-- [Example: More granular breakdown of tasks for the CloudTrail integration phase would have been beneficial.]
-
-### Actionable Takeaways:
-- [Example: For future IAM projects, allocate more time for policy development and testing in isolated environments.]
-- [Example: Implement automated checks for S3 bucket policies earlier in the development cycle.]
-
----
-
-## Project Phase: [e.g., Post-Deployment / Ongoing Operations]
-
-### What Went Well?
-- ...
-
-### What Could Be Improved?
-- ...
-
-### Actionable Takeaways:
-- ...
-
----
-*(Add new entries at the end of each significant phase or milestone)*
+### Challenges & Fixes
+- **Per-Account Policy Scope:** IAM managed policies are account-scoped resources; instantiating the `iam-policy` module in the Security account and passing its ARN to Workload/Logging roles fails at apply time. Creating policy instances under each target provider (`aws.workload` and `aws.logging`) resolved the dependency cleanly.
+- **Documentation Hygiene:** Console screenshots and documentation initially retained account IDs and personal email addresses in text/metadata. Sanitizing all repository artifacts and automating `terraform fmt`/`validate` in CI ensures the repository is safe to publish and reproduce.

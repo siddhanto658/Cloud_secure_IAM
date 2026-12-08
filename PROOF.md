@@ -1,113 +1,83 @@
-# Cloud Secure IAM - Proof of Implementation
+# Cloud Secure IAM — Verification Proof
 
-This document provides visual proof of the completed Cloud Secure IAM project implementation.
+This document records the live multi-account AWS verification of the Cloud Secure IAM architecture. All sensitive identifiers (AWS account IDs, Organization ID, personal email addresses, and bucket suffixes) have been redacted in both text and screenshots.
 
-## Architecture Overview
+## Verified Architecture
 
-```
-┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│  Security   │     │  Workload   │     │  Logging    │
-│  260998120425     │  009850210909     │  702175641450
-├─────────────┤     ├─────────────┤     ├─────────────┤
-│ IAM User    │────▶│ IAM Role    │     │ S3 Bucket   │
-│ MFA Enabled │ STS │ CloudTrail  │────▶│ (logs)       │
-│             │     │ IAM Role    │     │ IAM Role    │
-└─────────────┘     └─────────────┘     └─────────────┘
+```text
++-----------------------+    STS     +-----------------------+
+|   Security Account    |----------->|   Workload Account    |
+| <SECURITY_ACCOUNT_ID> | MFA +      | <WORKLOAD_ACCOUNT_ID> |
+| IAM User (MFA)        | ExternalId | WorkloadReadOnlyRole  |
++-----------+-----------+            | CloudTrail            |
+            |                        +-----------+-----------+
+            | STS (MFA + ExternalId)             |
+            v                                    | Management Events
++-----------------------+                        | (ap-south-1 + Global)
+|   Logging Account     |<-----------------------+
+|  <LOGGING_ACCOUNT_ID> |
+|  LoggingReadOnlyRole  |
+|  Immutable S3 Vault   |
++-----------------------+
 ```
 
 ---
 
-## 1. AWS Organizations (3 Accounts)
+## 1. AWS Organizations (3-Account Isolation)
 
-![AWS Organizations](ss/Screenshot%202026-02-23%20131833.png)
+![AWS Organizations](ss/Screenshot%202026-02-23%20130943.png)
 
-**Shows**: Three AWS accounts created via AWS Organizations
-- Security Account (Management)
-- Workload Account (cs-workload)
-- Logging Account (cs-logging)
+- **Management / Security Account:** Identity hub (`<SECURITY_ACCOUNT_ID>`)
+- **Workload Account:** `cs-workload` (`<WORKLOAD_ACCOUNT_ID>`)
+- **Logging Account:** `cs-logging` (`<LOGGING_ACCOUNT_ID>`)
 
 ---
 
-## 2. Cross-Account Role - Trust Policy
+## 2. Cross-Account Role — Permissions Policy
+
+![WorkloadReadOnlyRole Permissions](ss/Screenshot%202026-02-23%20131833.png)
+
+- **Role:** `WorkloadReadOnlyRole` in `cs-workload`
+- **Least-Privilege Policies Attached:** `AmazonS3ReadOnlyAccess`, `IAMReadOnlyAccess`, `ReadOnlyAccess1`
+
+---
+
+## 3. Cross-Account Role — Trust Policy
 
 ![WorkloadReadOnlyRole Trust Policy](ss/Screenshot%202026-02-23%20131750.png)
 
-**Shows**: WorkloadReadOnlyRole trust policy configured with:
-- MFA required: `aws:MultiFactorAuthPresent: true`
-- External ID: `cs-secure-access-2026`
-- Principal: Security account (260998120425)
+- **Trusted Principal:** `arn:aws:iam::<SECURITY_ACCOUNT_ID>:root`
+- **Condition:** `aws:MultiFactorAuthPresent = "true"` (and `sts:ExternalId = "<YOUR_EXTERNAL_ID>"` in the Terraform trust policy module)
 
 ---
 
-## 3. CloudTrail Configuration
+## 4. Multi-Region CloudTrail Configuration
 
-![CloudTrail management-trail](ss/Screenshot%202026-02-23%20130943.png)
+![CloudTrail management-trail](ss/Screenshot%202026-02-23%20142240.png)
 
-**Shows**: CloudTrail configuration in Workload account
-- Trail Name: `management-trail`
-- Multi-region: Enabled
-- S3 Bucket: `cloud-secure-iam-logging-bucket-702175641450`
-- Log file validation: Enabled
-
----
-
-## 4. S3 Bucket Properties
-
-![S3 Bucket Properties](ss/Screenshot%202026-02-23%20142240.png)
-
-**Shows**: Logging bucket configuration
-- Bucket: `cloud-secure-iam-logging-bucket-702175641450`
-- Versioning: Enabled
-- Server-side encryption: AES-256
+- **Trail Name:** `management-trail`
+- **Multi-region Trail:** Yes (ap-south-1 primary + global service events)
+- **Log File Validation:** Enabled (verified digest delivery)
+- **Target Bucket:** `cloud-secure-iam-logging-bucket-<LOGGING_ACCOUNT_ID>`
 
 ---
 
-## 5. S3 Bucket Policy
+## 5. Centralized S3 Log Delivery
 
-![S3 Bucket Policy](ss/Screenshot%202026-02-23%20142428.png)
+![S3 AWSLogs Delivery](ss/Screenshot%202026-02-23%20142428.png)
 
-**Shows**: Bucket policy with security controls
-- Allow CloudTrail to write logs
-- Deny log deletion (security)
-- Allow Security account read access
+- **Bucket:** `cloud-secure-iam-logging-bucket-<LOGGING_ACCOUNT_ID>` (AES-256 encryption, versioning enabled, explicit `Deny` on `s3:DeleteObject`)
+- **Verified Delivery Prefix:** `AWSLogs/<WORKLOAD_ACCOUNT_ID>/CloudTrail/`
 
 ---
 
-## Testing Results
+## Verification Summary
 
-### Cross-Account Access
-- ✅ Successfully assumed WorkloadReadOnlyRole from Security account
-- ✅ Successfully assumed LoggingReadOnlyRole from Security account
-- ✅ MFA authentication working
+| Control | Verification | Status |
+|---|---|---|
+| 3 AWS Accounts via Organizations | Separated Security, Workload, and Logging accounts | Verified |
+| `WorkloadReadOnlyRole` & `LoggingReadOnlyRole` | Assumed via STS with MFA from Security account | Verified |
+| Multi-region CloudTrail + Log File Validation | Active trail delivering digests and event logs | Verified |
+| Centralized S3 Logging Bucket | Logs written under `AWSLogs/`; deletion denied by policy | Verified |
 
-### CloudTrail Logging
-- ✅ CloudTrail logs visible in S3 bucket
-- ✅ Log path: `AWSLogs/009850210909/CloudTrail/`
-- ✅ Multi-region logs captured (ap-south-1, us-east-1)
-
-### Permissions Verified
-| Role | Policies Attached |
-|------|-------------------|
-| WorkloadReadOnlyRole | AmazonS3ReadOnlyAccess, IAMReadOnlyAccess, AWSCloudTrail_ReadOnlyAccess, ReadOnlyAccess1 |
-| LoggingReadOnlyRole | AmazonS3ReadOnlyAccess, IAMReadOnlyAccess, ReadOnlyAccess |
-
----
-
-## Project Summary
-
-| Component | Status |
-|-----------|--------|
-| 3 AWS Accounts Setup | ✅ Complete |
-| Cross-Account IAM Roles | ✅ Complete |
-| MFA + External ID Security | ✅ Complete |
-| CloudTrail Configuration | ✅ Complete |
-| Centralized Logging S3 | ✅ Complete |
-| Cross-Account Testing | ✅ Verified |
-
-**Implementation Method**: AWS Console (GUI)
-**Region**: ap-south-1 (Mumbai)
-**Date Completed**: 2026-02-23
-
----
-
-*For questions or details, refer to README.md*
+**Region:** `ap-south-1` (Mumbai) | **Verified:** February 23, 2026

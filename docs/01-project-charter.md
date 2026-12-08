@@ -3,87 +3,36 @@
 ## 1. Project Title
 Cloud_secure_IAM
 
-## 2. Project Manager
-[Your Name/Team Lead]
+## 2. Project Owner
+Siddhanto Goswami
 
 ## 3. Project Goal
-To establish a secure, auditable, and scalable cross-account IAM solution in AWS, focusing on least-privilege access and centralized CloudTrail logging. This project will be fully defined using Infrastructure as Code (Terraform) and managed via GitHub.
+Establish a secure, auditable, and reproducible multi-account AWS IAM and centralized CloudTrail logging architecture enforcing least privilege, MFA, and External ID trust controls.
 
 ## 4. Objectives
-- Implement secure cross-account IAM roles with MFA and External ID requirements.
-- Enforce least privilege for all assumed roles.
-- Centralize all CloudTrail access logs from participating accounts into a single, secure S3 bucket.
-- Define all infrastructure using Terraform.
-- Establish a robust GitHub-based project management and CI/CD pipeline for infrastructure changes.
+- Implement cross-account IAM roles requiring both MFA and an External ID.
+- Enforce least-privilege read-only permissions inside each target account.
+- Centralize multi-region CloudTrail logs into an immutable S3 bucket in a dedicated Logging account.
+- Define all resources modularly using Terraform and validate changes via GitHub Actions.
 
 ## 5. Scope
 ### In-Scope
-- Terraform for IAM roles, policies, S3 buckets, and CloudTrail configurations.
-- Cross-account role assumption from a Security Account to a Workload Account.
-- Centralized CloudTrail logging to a Logging Account.
-- Initial project management artifacts and GitHub workflows.
+- Modular Terraform configuration for IAM policies, cross-account roles, centralized S3 logging, and CloudTrail.
+- Cross-account `sts:AssumeRole` access from Security Account to Workload and Logging Accounts.
+- Architecture, setup, risk, and verification documentation.
 
-### Out-of-Scope (for this phase)
+### Out-of-Scope
 - AI/ML anomaly detection.
-- Integration with SIEM systems (e.g., Splunk, ELK).
-- Advanced monitoring and alerting beyond basic SNS notifications.
-- Cost optimization specific to logging beyond basic S3 lifecycle policies.
+- External SIEM ingestion (Splunk, ELK).
+- Automated billing alerts beyond AWS Free Tier guardrails.
 
-## 6. Stakeholders
-- **Project Owner:** [Your Name/Department Head]
-- **Security Team:** Responsible for defining security policies and auditing.
-- **Operations Team:** Responsible for deploying and maintaining the infrastructure.
-- **Development Teams:** Users of the Workload Account who will interact with the IAM roles.
+## 6. Success Criteria
+- A principal in the Security Account assumes `WorkloadReadOnlyRole` and `LoggingReadOnlyRole` only with valid MFA and External ID.
+- Cross-account assumption without MFA or with an invalid External ID is denied.
+- CloudTrail delivers multi-region management events with log file validation enabled into the Logging S3 bucket.
+- `s3:DeleteObject` is explicitly denied by bucket policy.
+- `terraform fmt -check -recursive` and `terraform validate` pass in CI.
 
-## 7. Deliverables
-- Fully functional Terraform code for cross-account IAM and centralized logging.
-- `README.md` and `ARCHITECTURE.md`.
-- Completed project management documentation (`docs/`).
-- GitHub Actions workflows for automated Terraform validation.
-
-## 8. Success Criteria
-- A user in the Security Account can successfully assume a role in the Workload Account with valid MFA and External ID.
-- The assumed role has only the specified least-privilege permissions.
-- CloudTrail logs from all configured accounts are successfully delivered to the central S3 bucket.
-- All infrastructure is managed by Terraform with a clean `terraform plan` and `terraform apply`.
-- All code changes go through a GitHub PR review process with automated checks.
-
-## 9. Budget & Funding
-- **Budget:** $0.00
-- **Funding Source:** AWS Free Tier usage.
-- **Cost Management:** Strict adherence to Free Tier limits (e.g., S3 storage < 5GB, KMS key usage within limits).
-
-## 10. Development Plan & Timeline
-
-**Time Limit:** 2 Weeks (Target Completion: [2 Weeks from Today])
-
-This project follows a 5-stage development cycle:
-
-1.  **Stage 1: Planning (Current Status)**
-    - Project Charter, Risk Register, and Initial Architecture.
-    - Repository structure and CI/CD baseline.
-2.  **Stage 2: Requirements & Analysis**
-    - Defining specific cross-account roles and required permissions.
-    - Analyzing logging requirements and retention policies.
-3.  **Stage 3: Design**
-    - Terraform module design for IAM and Logging.
-    - Defining state management and backend configuration.
-4.  **Stage 4: Implementation & Development**
-    - Coding Terraform modules and environment configurations.
-    - Developing GitHub Actions for automated linting and planning.
-5.  **Stage 5: Testing & Integration**
-    - Deployment to test environment.
-    - Verification of security constraints (MFA, External ID).
-    - Validation of centralized log delivery.
-
-## 11. Key Risks (Initial - to be detailed in Risk Register)
-- Incorrect IAM policies leading to over-privilege.
-- CloudTrail configuration errors causing log loss.
-- Insecure handling of External ID.
-
----
-**Approval:**
-
-[Project Owner Name]
-Date: [Current Date]
-Signature: _________________________
+## 7. Budget & Timeline
+- **Budget:** $0.00 (AWS Free Tier)
+- **Timeline:** 2 weeks (February 2026)

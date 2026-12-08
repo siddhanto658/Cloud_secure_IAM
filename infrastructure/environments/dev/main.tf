@@ -1,26 +1,42 @@
-# This file defines the infrastructure for the 'dev' environment.
-# It calls the reusable modules from the `modules` directory and passes
-# the environment-specific variables to them.
+# Dev environment composition across Security, Workload, and Logging accounts.
 
-# Call the s3-logging module to create the centralized logging bucket in the Logging account.
+# Centralized, immutable CloudTrail logging bucket in the Logging account.
 module "s3_logging" {
-  source   = "../../modules/s3-logging"
+  source = "../../modules/s3-logging"
   providers = {
     aws = aws.logging
   }
 
+  security_account_id = var.security_account_id
   logging_account_id  = var.logging_account_id
   workload_account_id = var.workload_account_id
 }
 
-# Call the iam-policy module to create the read-only policy in the Security account.
-module "read_only_policy" {
+# Least-privilege read-only policy created inside the Workload account.
+module "workload_read_only_policy" {
   source = "../../modules/iam-policy"
+  providers = {
+    aws = aws.workload
+  }
+
+  policy_name = "WorkloadReadOnlyAccess"
+  description = "Least-privilege read-only auditing policy for the Workload account."
 }
 
-# Call the iam-cross-account module to create the cross-account role in the Workload account.
+# Least-privilege read-only policy created inside the Logging account.
+module "logging_read_only_policy" {
+  source = "../../modules/iam-policy"
+  providers = {
+    aws = aws.logging
+  }
+
+  policy_name = "LoggingReadOnlyAccess"
+  description = "Least-privilege read-only auditing policy for the Logging account."
+}
+
+# Cross-account IAM role in the Workload account (MFA + External ID enforced).
 module "iam_cross_account_workload" {
-  source   = "../../modules/iam-cross-account"
+  source = "../../modules/iam-cross-account"
   providers = {
     aws = aws.workload
   }
@@ -28,12 +44,12 @@ module "iam_cross_account_workload" {
   security_account_id = var.security_account_id
   external_id         = var.external_id
   role_name           = "WorkloadReadOnlyRole"
-  policy_arn          = module.read_only_policy.policy_arn
+  policy_arn          = module.workload_read_only_policy.policy_arn
 }
 
-# Call the iam-cross-account module to create the cross-account role in the Logging account.
+# Cross-account IAM role in the Logging account (MFA + External ID enforced).
 module "iam_cross_account_logging" {
-  source   = "../../modules/iam-cross-account"
+  source = "../../modules/iam-cross-account"
   providers = {
     aws = aws.logging
   }
@@ -41,15 +57,17 @@ module "iam_cross_account_logging" {
   security_account_id = var.security_account_id
   external_id         = var.external_id
   role_name           = "LoggingReadOnlyRole"
-  policy_arn          = module.read_only_policy.policy_arn
+  policy_arn          = module.logging_read_only_policy.policy_arn
 }
 
-# Call the cloudtrail module to create the CloudTrail in the Workload account.
+# Multi-region CloudTrail trail in the Workload account delivering to Logging S3.
 module "cloudtrail" {
-  source   = "../../modules/cloudtrail"
+  source = "../../modules/cloudtrail"
   providers = {
     aws = aws.workload
   }
 
   s3_bucket_name = module.s3_logging.s3_bucket_name
+
+  depends_on = [module.s3_logging]
 }

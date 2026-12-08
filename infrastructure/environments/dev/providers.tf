@@ -1,50 +1,51 @@
-# This file configures the AWS providers for the different accounts in the organization.
+terraform {
+  required_version = ">= 1.6.0"
 
-# IMPORTANT: Before running Terraform, you must manually create IAM roles in the 
-# Workload and Logging accounts that the Security account can assume.
-# 
-# Create these roles MANUALLY in each account (one-time setup):
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+  }
+}
+
+# IMPORTANT: Before running Terraform, create the bootstrap role "cs-admin" in
+# the Workload and Logging accounts trusting your Security account:
 #
-# WORKLOAD ACCOUNT - Create role "cs-admin" with trust to Security account:
 #   {
 #     "Version": "2012-10-17",
 #     "Statement": [{
 #       "Effect": "Allow",
-#       "Principal": { "AWS": "arn:aws:iam::260998120425:root" },
+#       "Principal": { "AWS": "arn:aws:iam::<SECURITY_ACCOUNT_ID>:root" },
 #       "Action": "sts:AssumeRole"
 #     }]
 #   }
-# Attach AdministratorAccess policy to this role.
 #
-# LOGGING ACCOUNT - Create role "cs-admin" with same trust policy.
-# Attach AdministratorAccess policy to this role.
+# Attach AdministratorAccess to "cs-admin" for initial provisioning.
 
-# The default provider is for the Security account, which is the administrative hub.
-# Terraform will use this provider by default.
+# Default provider: Security Account (administrative hub)
 provider "aws" {
   region = var.region
 }
 
-# Provider for the Workload account.
-# It assumes a role in the Workload account from the Security account.
+# Provider alias: Workload Account
 provider "aws" {
   alias  = "workload"
   region = var.region
 
   assume_role {
     role_arn     = "arn:aws:iam::${var.workload_account_id}:role/cs-admin"
-    session_name = "Terraform"
+    session_name = "TerraformWorkload"
   }
 }
 
-# Provider for the Logging account.
-# It assumes a role in the Logging account from the Security account.
+# Provider alias: Logging Account
 provider "aws" {
   alias  = "logging"
   region = var.region
 
   assume_role {
     role_arn     = "arn:aws:iam::${var.logging_account_id}:role/cs-admin"
-    session_name = "Terraform"
+    session_name = "TerraformLogging"
   }
 }

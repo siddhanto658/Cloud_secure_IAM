@@ -1,7 +1,7 @@
-# Creates a custom IAM policy with read-only permissions.
+# Creates a custom IAM policy with least-privilege read-only permissions.
 resource "aws_iam_policy" "read_only_policy" {
-  name        = "ReadOnlyAccess"
-  description = "Provides read-only access to all AWS services and resources."
+  name        = var.policy_name
+  description = var.description
 
   policy = data.aws_iam_policy_document.read_only_policy_doc.json
 }
@@ -17,7 +17,9 @@ data "aws_iam_policy_document" "read_only_policy_doc" {
       "s3:List*",
       "ec2:Describe*",
       "rds:Describe*",
-      # Add other read-only actions for other services as needed
+      "cloudtrail:Describe*",
+      "cloudtrail:Get*",
+      "cloudtrail:List*",
     ]
     resources = ["*"]
   }
